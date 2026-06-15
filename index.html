@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF 工具箱</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #0f0f13; color: #e8e6f0;
+  min-height: 100vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 40px 20px;
+}
+
+.hero { text-align: center; margin-bottom: 48px; }
+.hero .icon { font-size: 2.8rem; margin-bottom: 14px; display: block; }
+.hero h1 { font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; color: #fff; margin-bottom: 8px; }
+.hero p { font-size: 0.9rem; color: #6b6880; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px; width: 100%; max-width: 640px;
+}
+
+.card {
+  background: #16131f; border: 1px solid #2e2b3e;
+  border-radius: 16px; padding: 28px 24px;
+  text-decoration: none; color: inherit;
+  transition: border-color 0.2s, transform 0.15s, background 0.2s;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.card:hover {
+  border-color: #7c6fff; background: #1c1830;
+  transform: translateY(-2px);
+}
+
+.card-icon { font-size: 2rem; }
+.card-title { font-size: 1.05rem; font-weight: 700; color: #fff; }
+.card-desc { font-size: 0.82rem; color: #6b6880; line-height: 1.6; }
+.card-arrow {
+  margin-top: auto; padding-top: 14px;
+  font-size: 0.78rem; color: #7c6fff; font-weight: 600;
+}
+
+.footer { margin-top: 48px; font-size: 0.75rem; color: #3a3760; }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <span class="icon">🗂️</span>
+  <h1>PDF 工具箱</h1>
+  <p>純本機處理，檔案不會上傳到任何伺服器</p>
+</div>
+
+<div class="grid">
+  <a class="card" href="pdf-to-png-batch.html">
+    <span class="card-icon">🖼️</span>
+    <div class="card-title">PDF 轉 PNG</div>
+    <div class="card-desc">批次將多個 PDF 轉換成 PNG 圖片，支援自訂 DPI、頁面範圍，以及 ZIP 資料夾分組下載。</div>
+    <div class="card-arrow">開啟工具 →</div>
+  </a>
+  <a class="card" href="pdf-merge.html">
+    <span class="card-icon">🔗</span>
+    <div class="card-title">PDF 合併</div>
+    <div class="card-desc">將多個 PDF 合併成一個檔案，拖曳調整順序，自訂輸出檔名。</div>
+    <div class="card-arrow">開啟工具 →</div>
+  </a>
+</div>
+
+<div class="footer">stanfordcan.github.io/pdf-tools</div>
+
+</body>
+</html>
