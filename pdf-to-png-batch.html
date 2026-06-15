@@ -10,12 +10,12 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
   font-family: 'Segoe UI', system-ui, sans-serif;
-  background: #0f0f13; color: #e8e6f0;
+  background: #eef0f4; color: #1f2430;
   min-height: 100vh; display: flex; flex-direction: column;
   align-items: center; padding: 40px 20px 80px;
 }
-h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: #fff; margin-bottom: 4px; }
-.subtitle { font-size: 0.82rem; color: #6b6880; margin-bottom: 28px; }
+h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: #111827; margin-bottom: 4px; }
+.subtitle { font-size: 0.82rem; color: #6b7280; margin-bottom: 28px; }
 
 .top-bar {
   width: 100%; max-width: 720px;
@@ -23,10 +23,10 @@ h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: #fff; 
   margin-bottom: 14px; flex-wrap: wrap;
 }
 .setting-group { display: flex; flex-direction: column; gap: 4px; }
-.setting-group label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: #6b6880; }
+.setting-group label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: #6b7280; }
 .setting-group input[type=text] {
-  background: #16131f; border: 1px solid #2e2b3e; border-radius: 8px;
-  color: #e8e6f0; padding: 7px 11px; font-size: 0.84rem;
+  background: #ffffff; border: 1px solid #e0e1e9; border-radius: 8px;
+  color: #1f2430; padding: 7px 11px; font-size: 0.84rem;
 }
 .range-row { display: flex; align-items: center; gap: 8px; }
 .range-row input[type=range] { accent-color: #7c6fff; width: 110px; cursor: pointer; }
@@ -41,32 +41,32 @@ h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: #fff; 
 .btn-primary { background: #7c6fff; color: #fff; }
 .btn-primary:hover { opacity: 0.88; }
 .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
-.btn-ghost { background: transparent; border: 1px solid #2e2b3e; color: #9390a8; }
+.btn-ghost { background: transparent; border: 1px solid #e0e1e9; color: #555461; }
 .btn-ghost:hover { border-color: #7c6fff; color: #7c6fff; }
 .btn-ghost:disabled { opacity: 0.35; cursor: not-allowed; }
 .btn-sm { padding: 5px 12px; font-size: 0.78rem; }
-.btn-danger { background: transparent; border: 1px solid #5a2030; color: #f08098; }
-.btn-danger:hover { background: #3a1020; }
+.btn-danger { background: transparent; border: 1px solid #f0b9c4; color: #d33a5a; }
+.btn-danger:hover { background: #fde7ed; }
 
 /* Drop zone */
 #drop-zone {
   width: 100%; max-width: 720px;
-  border: 2px dashed #2e2b3e; border-radius: 14px;
+  border: 2px dashed #e0e1e9; border-radius: 14px;
   padding: 28px 24px; text-align: center; cursor: pointer;
   transition: border-color 0.2s, background 0.2s;
-  background: #16131f; margin-bottom: 16px;
+  background: #ffffff; margin-bottom: 16px;
 }
-#drop-zone.drag-over { border-color: #7c6fff; background: #1c1830; }
+#drop-zone.drag-over { border-color: #7c6fff; background: #f1eefc; }
 #drop-zone .icon { font-size: 2rem; margin-bottom: 8px; display: block; }
-#drop-zone p { font-size: 0.88rem; color: #9390a8; }
+#drop-zone p { font-size: 0.88rem; color: #555461; }
 #drop-zone p span { color: #7c6fff; font-weight: 600; }
-#drop-zone p.hint { font-size: 0.75rem; color: #4a4760; margin-top: 4px; }
+#drop-zone p.hint { font-size: 0.75rem; color: #9a98a8; margin-top: 4px; }
 #file-input { display: none; }
 
 /* Folder panel */
 #folder-panel {
   width: 100%; max-width: 720px;
-  background: #16131f; border: 1px solid #2e2b3e;
+  background: #ffffff; border: 1px solid #e0e1e9;
   border-radius: 12px; padding: 14px 16px;
   margin-bottom: 14px; display: none;
 }
@@ -74,34 +74,34 @@ h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: #fff; 
 .folder-panel-header {
   display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap;
 }
-.folder-panel-header h3 { font-size: 0.82rem; font-weight: 600; color: #9390a8; flex: 1; }
+.folder-panel-header h3 { font-size: 0.82rem; font-weight: 600; color: #555461; flex: 1; }
 .folder-add-row { display: flex; gap: 8px; align-items: center; }
 .folder-add-row input {
-  background: #0f0f13; border: 1px solid #2e2b3e; border-radius: 7px;
-  color: #e8e6f0; padding: 5px 10px; font-size: 0.82rem; width: 160px;
+  background: #eef0f4; border: 1px solid #e0e1e9; border-radius: 7px;
+  color: #1f2430; padding: 5px 10px; font-size: 0.82rem; width: 160px;
 }
 .folder-add-row input:focus { outline: none; border-color: #7c6fff; }
 #folder-tags { display: flex; gap: 8px; flex-wrap: wrap; }
 .folder-tag {
   display: flex; align-items: center; gap: 6px;
-  background: #1e1b2e; border: 1px solid #3a3660;
+  background: #eceaf6; border: 1px solid #cdc8ea;
   border-radius: 99px; padding: 4px 10px 4px 12px;
-  font-size: 0.8rem; color: #b09cff; cursor: default;
+  font-size: 0.8rem; color: #5a4fcf; cursor: default;
   transition: border-color 0.15s;
 }
 .folder-tag:hover { border-color: #7c6fff; }
 .folder-tag .tag-assign {
-  background: #2e2a4a; border: none; color: #9390a8;
+  background: #e7e3f6; border: none; color: #555461;
   font-size: 0.7rem; padding: 2px 7px; border-radius: 99px;
   cursor: pointer; white-space: nowrap;
 }
 .folder-tag .tag-assign:hover { background: #7c6fff; color: #fff; }
 .folder-tag .tag-del {
-  background: none; border: none; color: #4a4760;
+  background: none; border: none; color: #9a98a8;
   cursor: pointer; font-size: 0.85rem; line-height: 1; padding: 0;
 }
-.folder-tag .tag-del:hover { color: #f08098; }
-.folder-empty { font-size: 0.8rem; color: #4a4760; }
+.folder-tag .tag-del:hover { color: #d33a5a; }
+.folder-empty { font-size: 0.8rem; color: #9a98a8; }
 
 /* Batch assign modal */
 #assign-modal {
@@ -111,12 +111,12 @@ h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: #fff; 
 }
 #assign-modal.visible { display: flex; }
 .modal-box {
-  background: #1a1728; border: 1px solid #3a3660;
+  background: #ffffff; border: 1px solid #cdc8ea;
   border-radius: 14px; padding: 24px; width: 440px; max-width: 95vw;
   max-height: 80vh; display: flex; flex-direction: column; gap: 14px;
 }
-.modal-box h3 { font-size: 1rem; font-weight: 700; color: #fff; }
-.modal-box .modal-sub { font-size: 0.78rem; color: #6b6880; }
+.modal-box h3 { font-size: 1rem; font-weight: 700; color: #111827; }
+.modal-box .modal-sub { font-size: 0.78rem; color: #6b7280; }
 .modal-file-list {
   overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
   flex: 1; max-height: 340px;
@@ -126,10 +126,10 @@ h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: #fff; 
   padding: 7px 10px; border-radius: 8px; cursor: pointer;
   transition: background 0.1s;
 }
-.modal-file-row:hover { background: #221f30; }
+.modal-file-row:hover { background: #f3f1fb; }
 .modal-file-row input[type=checkbox] { accent-color: #7c6fff; width: 15px; height: 15px; cursor: pointer; }
-.modal-file-row .mfr-name { font-size: 0.84rem; color: #c8c4dc; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.modal-file-row .mfr-cur { font-size: 0.72rem; color: #6b6880; }
+.modal-file-row .mfr-name { font-size: 0.84rem; color: #2a2a3a; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal-file-row .mfr-cur { font-size: 0.72rem; color: #6b7280; }
 .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .modal-selall { font-size: 0.78rem; color: #7c6fff; background: none; border: none; cursor: pointer; padding: 0; }
 .modal-selall:hover { opacity: 0.75; }
@@ -137,38 +137,38 @@ h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: #fff; 
 /* File list */
 #file-list { width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 10px; }
 .file-card {
-  background: #16131f; border: 1px solid #2e2b3e;
+  background: #ffffff; border: 1px solid #e0e1e9;
   border-radius: 12px; padding: 14px 16px; transition: border-color 0.15s;
 }
-.file-card.done { border-color: #2a4a3a; }
-.file-card.error-card { border-color: #5a2030; }
+.file-card.done { border-color: #bfe6d2; }
+.file-card.error-card { border-color: #f0b9c4; }
 .file-card-header { display: flex; align-items: center; gap: 10px; }
 .file-icon { font-size: 1.1rem; flex-shrink: 0; }
-.file-name { font-size: 0.88rem; font-weight: 600; color: #c8c4dc; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.file-meta { font-size: 0.75rem; color: #6b6880; flex-shrink: 0; }
+.file-name { font-size: 0.88rem; font-weight: 600; color: #2a2a3a; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-meta { font-size: 0.75rem; color: #6b7280; flex-shrink: 0; }
 .file-folder-badge {
   font-size: 0.72rem; padding: 2px 8px; border-radius: 99px;
-  background: #1e1b2e; color: #7c6fff; border: 1px solid #3a3660;
+  background: #eceaf6; color: #7c6fff; border: 1px solid #cdc8ea;
   flex-shrink: 0; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.file-folder-badge.root { color: #4a4760; border-color: #2e2b3e; }
-.file-remove { background: none; border: none; color: #4a4760; cursor: pointer; font-size: 1rem; padding: 0 4px; flex-shrink: 0; }
-.file-remove:hover { color: #f08098; }
+.file-folder-badge.root { color: #9a98a8; border-color: #e0e1e9; }
+.file-remove { background: none; border: none; color: #9a98a8; cursor: pointer; font-size: 1rem; padding: 0 4px; flex-shrink: 0; }
+.file-remove:hover { color: #d33a5a; }
 .file-progress-wrap { margin-top: 10px; }
-.file-progress-label { font-size: 0.75rem; color: #6b6880; margin-bottom: 5px; }
-.file-progress-bg { background: #1e1b2e; border-radius: 99px; height: 5px; overflow: hidden; }
+.file-progress-label { font-size: 0.75rem; color: #6b7280; margin-bottom: 5px; }
+.file-progress-bg { background: #eceaf6; border-radius: 99px; height: 5px; overflow: hidden; }
 .file-progress-bar { height: 100%; background: linear-gradient(90deg, #7c6fff, #b09cff); width: 0%; border-radius: 99px; transition: width 0.2s; }
 .file-status { margin-top: 8px; font-size: 0.78rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .status-badge { padding: 2px 8px; border-radius: 99px; font-size: 0.72rem; font-weight: 600; }
-.badge-waiting { background: #1e1b2e; color: #6b6880; }
-.badge-running { background: #2a2060; color: #b09cff; }
-.badge-done { background: #1a3a2a; color: #60c898; }
-.badge-error { background: #3a1020; color: #f08098; }
+.badge-waiting { background: #eceaf6; color: #6b7280; }
+.badge-running { background: #e3def8; color: #5a4fcf; }
+.badge-done { background: #d9f3e6; color: #1f9d63; }
+.badge-error { background: #fde7ed; color: #d33a5a; }
 .page-thumbs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .thumb-wrap { position: relative; width: 52px; }
 .thumb-wrap img {
   width: 52px; height: 68px; object-fit: cover; border-radius: 5px;
-  border: 1px solid #2e2b3e; display: block; cursor: pointer;
+  border: 1px solid #e0e1e9; display: block; cursor: pointer;
   background: repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 0 0 / 10px 10px;
 }
 .thumb-wrap img:hover { border-color: #7c6fff; }
@@ -185,13 +185,13 @@ h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: #fff; 
   margin-bottom: 16px; flex-wrap: wrap;
 }
 #action-bar.visible { display: flex; }
-.err-inline { color: #f08098; font-size: 0.78rem; }
-#zip-status { font-size: 0.8rem; color: #9390a8; }
+.err-inline { color: #d33a5a; font-size: 0.78rem; }
+#zip-status { font-size: 0.8rem; color: #555461; }
 </style>
 </head>
 <body>
 
-<div style="width:100%;max-width:720px;margin-bottom:20px;"><a href="index.html" style="font-size:0.8rem;color:#6b6880;text-decoration:none;">← 回首頁</a></div>
+<div style="width:100%;max-width:720px;margin-bottom:20px;"><a href="index.html" style="font-size:0.8rem;color:#6b7280;text-decoration:none;">← 回首頁</a></div>
 <h1>PDF 批次轉 PNG</h1>
 <p class="subtitle">一次轉換多個 PDF，每頁輸出為獨立 PNG，純本機處理</p>
 
@@ -248,7 +248,7 @@ h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: #fff; 
       <p class="modal-sub" id="modal-folder-name"></p>
     </div>
     <div style="display:flex; align-items:center; justify-content:space-between;">
-      <span style="font-size:0.78rem; color:#6b6880;">選擇要放入此資料夾的檔案</span>
+      <span style="font-size:0.78rem; color:#6b7280;">選擇要放入此資料夾的檔案</span>
       <button class="modal-selall" id="modal-selall">全選 / 取消全選</button>
     </div>
     <div class="modal-file-list" id="modal-file-list"></div>
@@ -335,7 +335,7 @@ function renderFolderTags() {
     tag.className = 'folder-tag';
     tag.innerHTML = `
       <span>📁 ${name}</span>
-      <span style="font-size:0.7rem;color:#6b6880;">${count ? count + '個' : ''}</span>
+      <span style="font-size:0.7rem;color:#6b7280;">${count ? count + '個' : ''}</span>
       <button class="tag-assign">批量指派</button>
       <button class="tag-del" title="刪除資料夾">✕</button>`;
     tag.querySelector('.tag-assign').addEventListener('click', () => openAssignModal(name));
