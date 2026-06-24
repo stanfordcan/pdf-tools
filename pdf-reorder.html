@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF 頁面順序調整</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #eef0f4; color: #1f2430;
+  min-height: 100vh; display: flex; flex-direction: column;
+  align-items: center; padding: 40px 20px 80px;
+}
+
+.nav { width: 100%; max-width: 860px; margin-bottom: 32px; }
+.nav a { font-size: 0.8rem; color: #6b7280; text-decoration: none; }
+.nav a:hover { color: #7c6fff; }
+
+h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: #111827; margin-bottom: 4px; }
+.subtitle { font-size: 0.82rem; color: #6b7280; margin-bottom: 28px; }
+
+/* Drop zone */
+#drop-zone {
+  width: 100%; max-width: 860px;
+  border: 2px dashed #d0d2dc; border-radius: 14px;
+  padding: 32px 24px; text-align: center; cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  background: #ffffff; margin-bottom: 20px;
+}
+#drop-zone.drag-over { border-color: #7c6fff; background: #f1eefc; }
+#drop-zone .icon { font-size: 2rem; margin-bottom: 8px; display: block; }
+#drop-zone p { font-size: 0.88rem; color: #555461; }
+#drop-zone p span { color: #7c6fff; font-weight: 600; }
+#drop-zone p.hint { font-size: 0.75rem; color: #9a98a8; margin-top: 4px; }
+#file-input { display: none; }
+
+/* Toolbar */
+#toolbar {
+  width: 100%; max-width: 860px;
+  display: none; justify-content: space-between; align-items: center;
+  margin-bottom: 14px; flex-wrap: wrap; gap: 8px;
+}
+#toolbar.visible { display: flex; }
+.toolbar-left { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.file-count { font-size: 0.82rem; color: #6b7280; }
+.file-count b { color: #1f2430; }
+
+.btn {
+  padding: 8px 18px; border-radius: 8px; font-size: 0.85rem;
+  font-weight: 600; border: none; cursor: pointer;
+  transition: opacity 0.15s, transform 0.1s; white-space: nowrap;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: #7c6fff; color: #fff; }
+.btn-primary:hover { opacity: 0.88; }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-ghost { background: transparent; border: 1px solid #d0d2dc; color: #555461; }
+.btn-ghost:hover { border-color: #7c6fff; color: #7c6fff; }
+.btn-ghost:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-sm { padding: 5px 12px; font-size: 0.78rem; }
+
+/* Output row */
+#output-row {
+  width: 100%; max-width: 860px;
+  display: none; align-items: center; gap: 10px;
+  margin-bottom: 16px;
+}
+#output-row.visible { display: flex; }
+#output-row label { font-size: 0.75rem; color: #6b7280; white-space: nowrap; }
+#output-name {
+  flex: 1; max-width: 260px; background: #ffffff; border: 1px solid #d0d2dc;
+  border-radius: 8px; color: #1f2430; padding: 7px 11px; font-size: 0.84rem;
+}
+#output-name:focus { outline: none; border-color: #7c6fff; }
+
+/* Progress */
+#progress-wrap { width: 100%; max-width: 860px; display: none; margin-bottom: 16px; }
+#progress-wrap.visible { display: block; }
+#progress-label { font-size: 0.8rem; color: #6b7280; margin-bottom: 6px; }
+#progress-bg { background: #e3e4ec; border-radius: 99px; height: 6px; overflow: hidden; }
+#progress-bar { height: 100%; background: linear-gradient(90deg, #7c6fff, #b09cff); width: 0%; border-radius: 99px; transition: width 0.2s; }
+
+/* Grid */
+#grid {
+  width: 100%; max-width: 860px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+}
+
+.page-card {
+  background: #ffffff; border: 1px solid #e0e1e9;
+  border-radius: 12px; overflow: hidden; position: relative;
+  cursor: grab; user-select: none;
+  transition: border-color 0.15s, box-shadow 0.15s, opacity 0.15s;
+}
+.page-card:hover { border-color: #7c6fff; box-shadow: 0 4px 14px rgba(124,111,255,0.12); }
+.page-card:active { cursor: grabbing; }
+.page-card.dragging { opacity: 0.35; border-color: #7c6fff; }
+.page-card.drag-over-card { border-color: #7c6fff; border-style: dashed; background: #f1eefc; }
+
+.page-card .pos-badge {
+  position: absolute; top: 8px; left: 8px;
+  background: #7c6fff; color: #fff; font-size: 0.72rem; font-weight: 700;
+  width: 24px; height: 24px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.18);
+}
+.page-card .del-btn {
+  position: absolute; top: 6px; right: 6px;
+  background: rgba(255,255,255,0.92); border: 1px solid #e0e1e9;
+  color: #9a98a8; width: 22px; height: 22px; border-radius: 6px;
+  cursor: pointer; font-size: 0.8rem; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+}
+.page-card .del-btn:hover { color: #d33a5a; border-color: #f0b9c4; background: #fff; }
+
+.page-card .thumb {
+  width: 100%; aspect-ratio: 3 / 4; display: block;
+  background: repeating-conic-gradient(#e6e6ee 0% 25%, #fff 0% 50%) 0 0 / 14px 14px;
+  object-fit: contain;
+}
+.page-card .card-footer {
+  padding: 6px 10px; display: flex; align-items: center; justify-content: center;
+  border-top: 1px solid #f0f0f4;
+}
+.card-footer .orig-num { font-size: 0.72rem; color: #6b7280; }
+
+/* Result */
+#result {
+  width: 100%; max-width: 860px; display: none;
+  background: #ffffff; border: 1px solid #bfe6d2;
+  border-radius: 12px; padding: 16px 18px;
+  align-items: center; gap: 12px; margin-bottom: 18px;
+}
+#result.visible { display: flex; }
+#result .res-icon { font-size: 1.5rem; }
+#result .res-text { flex: 1; }
+#result .res-title { font-size: 0.9rem; font-weight: 700; color: #1f9d63; }
+#result .res-sub { font-size: 0.78rem; color: #6b7280; margin-top: 2px; }
+
+.err-box {
+  width: 100%; max-width: 860px;
+  background: #fdecef; border: 1px solid #f0b9c4;
+  color: #d33a5a; border-radius: 10px;
+  padding: 12px 16px; font-size: 0.84rem;
+  display: none; margin-bottom: 12px;
+}
+.err-box.visible { display: block; }
+
+.empty-hint {
+  width: 100%; max-width: 860px; text-align: center;
+  color: #9a98a8; font-size: 0.85rem; padding: 30px 0;
+  display: none;
+}
+.empty-hint.visible { display: block; }
+</style>
+</head>
+<body>
+
+<div class="nav"><a href="index.html">← 回首頁</a></div>
+
+<h1>PDF 頁面順序調整</h1>
+<p class="subtitle">拖曳縮圖即可調換頁面順序，可刪除不需要的頁面，純本機處理</p>
+
+<div id="drop-zone">
+  <span class="icon">🔀</span>
+  <p><span>點擊選擇</span>或拖放 PDF 到這裡</p>
+  <p class="hint">載入後會顯示每頁縮圖，拖曳即可重新排序</p>
+  <input type="file" id="file-input" accept=".pdf">
+</div>
+
+<div id="toolbar">
+  <div class="toolbar-left">
+    <span class="file-count" id="file-count"></span>
+    <button class="btn btn-ghost btn-sm" id="reverse-btn">↕ 反轉順序</button>
+    <button class="btn btn-ghost btn-sm" id="reset-btn">↺ 還原</button>
+    <button class="btn btn-ghost btn-sm" id="change-btn">換一個 PDF</button>
+  </div>
+  <button class="btn btn-primary" id="apply-btn">套用並下載</button>
+</div>
+
+<div id="output-row">
+  <label>輸出檔名</label>
+  <input type="text" id="output-name" placeholder="輸出檔名（不含 .pdf）">
+</div>
+
+<div id="progress-wrap">
+  <div id="progress-label">準備中…</div>
+  <div id="progress-bg"><div id="progress-bar"></div></div>
+</div>
+
+<div class="err-box" id="err-box"></div>
+
+<div id="result">
+  <span class="res-icon">✅</span>
+  <div class="res-text">
+    <div class="res-title">輸出完成</div>
+    <div class="res-sub" id="res-sub"></div>
+  </div>
+  <button class="btn btn-primary btn-sm" id="dl-btn">下載</button>
+</div>
+
+<p class="empty-hint" id="empty-hint">所有頁面都被刪除了，請按「還原」恢復。</p>
+
+<div id="grid"></div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const dropZone   = document.getElementById('drop-zone');
+const fileInput  = document.getElementById('file-input');
+const toolbar    = document.getElementById('toolbar');
+const fileCount  = document.getElementById('file-count');
+const reverseBtn = document.getElementById('reverse-btn');
+const resetBtn   = document.getElementById('reset-btn');
+const changeBtn  = document.getElementById('change-btn');
+const applyBtn   = document.getElementById('apply-btn');
+const outputRow  = document.getElementById('output-row');
+const outputName = document.getElementById('output-name');
+const progressWrap = document.getElementById('progress-wrap');
+const progressLbl  = document.getElementById('progress-label');
+const progressBar  = document.getElementById('progress-bar');
+const errBox     = document.getElementById('err-box');
+const grid       = document.getElementById('grid');
+const emptyHint  = document.getElementById('empty-hint');
+const resultEl   = document.getElementById('result');
+const resSub     = document.getElementById('res-sub');
+const dlBtn      = document.getElementById('dl-btn');
+
+let currentFile = null;        // File
+let totalPages = 0;
+let thumbCache = {};           // origIndex(0-based) -> dataURL
+let pageItems = [];            // [{ uid, orig }]  orig = 0-based original page index
+let uidCounter = 0;
+let dragSrcUid = null;
+let mergedBlob = null;
+
+// ── Drop zone ─────────────────────────────────────────
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  const f = [...e.dataTransfer.files].find(x => x.type === 'application/pdf' || x.name.toLowerCase().endsWith('.pdf'));
+  if (f) loadPdf(f); else showErr('請選擇 PDF 檔案');
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadPdf(fileInput.files[0]); fileInput.value = ''; });
+
+changeBtn.addEventListener('click', () => { fileInput.click(); });
+
+// ── Load + render thumbnails ──────────────────────────
+async function loadPdf(file) {
+  hideErr(); resetResult();
+  currentFile = file;
+  thumbCache = {}; pageItems = []; grid.innerHTML = '';
+  outputName.value = file.name.replace(/\.pdf$/i, '') + '_reordered';
+
+  dropZone.style.display = 'none';
+  progressWrap.classList.add('visible');
+  progressBar.style.width = '0%';
+  progressLbl.textContent = '讀取 PDF…';
+
+  try {
+    const ab = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
+    totalPages = pdf.numPages;
+
+    for (let i = 1; i <= totalPages; i++) {
+      progressLbl.textContent = `產生縮圖 ${i} / ${totalPages}`;
+      progressBar.style.width = `${Math.round(i / totalPages * 100)}%`;
+      const page = await pdf.getPage(i);
+      const base = page.getViewport({ scale: 1 });
+      const scale = 180 / base.width;
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width; canvas.height = viewport.height;
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      thumbCache[i - 1] = canvas.toDataURL('image/png');
+      pageItems.push({ uid: ++uidCounter, orig: i - 1 });
+    }
+
+    progressWrap.classList.remove('visible');
+    toolbar.classList.add('visible');
+    outputRow.classList.add('visible');
+    render();
+  } catch (err) {
+    showErr('讀取失敗：' + (err.message || err));
+    progressWrap.classList.remove('visible');
+    dropZone.style.display = '';
+  }
+}
+
+// ── Render grid ───────────────────────────────────────
+function render() {
+  grid.innerHTML = '';
+  pageItems.forEach((item, idx) => {
+    const card = document.createElement('div');
+    card.className = 'page-card';
+    card.draggable = true;
+    card.dataset.uid = item.uid;
+    card.innerHTML = `
+      <span class="pos-badge">${idx + 1}</span>
+      <button class="del-btn" title="刪除此頁">✕</button>
+      <img class="thumb" src="${thumbCache[item.orig]}" alt="原始第 ${item.orig + 1} 頁">
+      <div class="card-footer"><span class="orig-num">原始第 ${item.orig + 1} 頁</span></div>`;
+
+    card.addEventListener('dragstart', e => {
+      dragSrcUid = item.uid;
+      setTimeout(() => card.classList.add('dragging'), 0);
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    card.addEventListener('dragend', () => {
+      card.classList.remove('dragging');
+      document.querySelectorAll('.page-card').forEach(c => c.classList.remove('drag-over-card'));
+    });
+    card.addEventListener('dragover', e => {
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+      document.querySelectorAll('.page-card').forEach(c => c.classList.remove('drag-over-card'));
+      card.classList.add('drag-over-card');
+    });
+    card.addEventListener('dragleave', () => card.classList.remove('drag-over-card'));
+    card.addEventListener('drop', e => {
+      e.preventDefault();
+      if (dragSrcUid === item.uid) return;
+      const srcIdx = pageItems.findIndex(p => p.uid === dragSrcUid);
+      const dstIdx = pageItems.findIndex(p => p.uid === item.uid);
+      if (srcIdx < 0 || dstIdx < 0) return;
+      const [moved] = pageItems.splice(srcIdx, 1);
+      pageItems.splice(dstIdx, 0, moved);
+      render(); resetResult();
+    });
+    card.querySelector('.del-btn').addEventListener('click', e => {
+      e.stopPropagation();
+      pageItems = pageItems.filter(p => p.uid !== item.uid);
+      render(); resetResult();
+    });
+
+    grid.appendChild(card);
+  });
+
+  const n = pageItems.length;
+  fileCount.innerHTML = `${currentFile ? currentFile.name + '・' : ''}<b>${n}</b> / ${totalPages} 頁`;
+  applyBtn.disabled = n === 0;
+  emptyHint.classList.toggle('visible', n === 0);
+}
+
+// ── Toolbar actions ───────────────────────────────────
+reverseBtn.addEventListener('click', () => { pageItems.reverse(); render(); resetResult(); });
+resetBtn.addEventListener('click', () => {
+  pageItems = Array.from({ length: totalPages }, (_, i) => ({ uid: ++uidCounter, orig: i }));
+  render(); resetResult();
+});
+
+// ── Build output PDF ──────────────────────────────────
+applyBtn.addEventListener('click', async () => {
+  if (pageItems.length === 0 || !currentFile) return;
+  hideErr(); resetResult();
+  progressWrap.classList.add('visible');
+  progressLbl.textContent = '重新組合 PDF…';
+  progressBar.style.width = '30%';
+  applyBtn.disabled = true;
+
+  try {
+    // 重新讀取原始位元組（pdf.js 渲染時可能已 detach 先前的 buffer）
+    const srcBytes = await currentFile.arrayBuffer();
+    const srcDoc = await PDFLib.PDFDocument.load(srcBytes);
+    const outDoc = await PDFLib.PDFDocument.create();
+
+    const indices = pageItems.map(p => p.orig);
+    const copied = await outDoc.copyPages(srcDoc, indices);
+    progressBar.style.width = '70%';
+    copied.forEach(pg => outDoc.addPage(pg));
+
+    progressLbl.textContent = '產生輸出檔案…';
+    progressBar.style.width = '95%';
+    const bytes = await outDoc.save();
+    mergedBlob = new Blob([bytes], { type: 'application/pdf' });
+    progressBar.style.width = '100%';
+
+    const sizeMB = (mergedBlob.size / 1024 / 1024).toFixed(2);
+    resSub.textContent = `共 ${pageItems.length} 頁・${sizeMB} MB`;
+    resultEl.classList.add('visible');
+    progressWrap.classList.remove('visible');
+  } catch (err) {
+    showErr('輸出失敗：' + (err.message || err));
+    progressWrap.classList.remove('visible');
+  }
+  applyBtn.disabled = pageItems.length === 0;
+});
+
+dlBtn.addEventListener('click', () => {
+  if (!mergedBlob) return;
+  const name = (outputName.value.trim() || 'reordered') + '.pdf';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(mergedBlob);
+  a.download = name; a.click();
+});
+
+function resetResult() { resultEl.classList.remove('visible'); mergedBlob = null; }
+function showErr(msg) { errBox.textContent = msg; errBox.classList.add('visible'); }
+function hideErr() { errBox.classList.remove('visible'); }
+</script>
+</body>
+</html>
