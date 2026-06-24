@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>圖片轉 PDF</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #eef0f4; color: #1f2430;
+  min-height: 100vh; display: flex; flex-direction: column;
+  align-items: center; padding: 40px 20px 80px;
+}
+.nav { width: 100%; max-width: 860px; margin-bottom: 32px; }
+.nav a { font-size: 0.8rem; color: #6b7280; text-decoration: none; }
+.nav a:hover { color: #7c6fff; }
+h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: #111827; margin-bottom: 4px; }
+.subtitle { font-size: 0.82rem; color: #6b7280; margin-bottom: 28px; }
+
+#drop-zone {
+  width: 100%; max-width: 860px;
+  border: 2px dashed #d0d2dc; border-radius: 14px;
+  padding: 32px 24px; text-align: center; cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  background: #ffffff; margin-bottom: 18px;
+}
+#drop-zone.drag-over { border-color: #7c6fff; background: #f1eefc; }
+#drop-zone .icon { font-size: 2rem; margin-bottom: 8px; display: block; }
+#drop-zone p { font-size: 0.88rem; color: #555461; }
+#drop-zone p span { color: #7c6fff; font-weight: 600; }
+#drop-zone p.hint { font-size: 0.75rem; color: #9a98a8; margin-top: 4px; }
+#file-input { display: none; }
+
+.btn {
+  padding: 8px 18px; border-radius: 8px; font-size: 0.85rem;
+  font-weight: 600; border: none; cursor: pointer;
+  transition: opacity 0.15s, transform 0.1s; white-space: nowrap;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: #7c6fff; color: #fff; }
+.btn-primary:hover { opacity: 0.88; }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-ghost { background: transparent; border: 1px solid #d0d2dc; color: #555461; }
+.btn-ghost:hover { border-color: #7c6fff; color: #7c6fff; }
+.btn-sm { padding: 5px 12px; font-size: 0.78rem; }
+
+#toolbar {
+  width: 100%; max-width: 860px;
+  display: none; align-items: center; gap: 12px;
+  margin-bottom: 14px; flex-wrap: wrap;
+}
+#toolbar.visible { display: flex; }
+.file-count { font-size: 0.82rem; color: #6b7280; }
+.file-count b { color: #1f2430; }
+.setting-group { display: flex; flex-direction: column; gap: 4px; }
+.setting-group label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: #6b7280; }
+select, input[type=text] {
+  background: #fff; border: 1px solid #d0d2dc; border-radius: 8px;
+  color: #1f2430; padding: 6px 10px; font-size: 0.84rem;
+}
+select:focus, input:focus { outline: none; border-color: #7c6fff; }
+
+#grid {
+  width: 100%; max-width: 860px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px; margin-bottom: 20px;
+}
+.img-card {
+  background: #ffffff; border: 1px solid #e0e1e9;
+  border-radius: 12px; overflow: hidden; position: relative;
+  cursor: grab; user-select: none;
+  transition: border-color 0.15s, box-shadow 0.15s, opacity 0.15s;
+}
+.img-card:hover { border-color: #7c6fff; box-shadow: 0 4px 14px rgba(124,111,255,0.12); }
+.img-card.dragging { opacity: 0.35; border-color: #7c6fff; }
+.img-card.drag-over-card { border-color: #7c6fff; border-style: dashed; background: #f1eefc; }
+.img-card .pos-badge {
+  position: absolute; top: 8px; left: 8px;
+  background: #7c6fff; color: #fff; font-size: 0.72rem; font-weight: 700;
+  width: 24px; height: 24px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.18);
+}
+.img-card .del-btn {
+  position: absolute; top: 6px; right: 6px;
+  background: rgba(255,255,255,0.92); border: 1px solid #e0e1e9;
+  color: #9a98a8; width: 22px; height: 22px; border-radius: 6px;
+  cursor: pointer; font-size: 0.8rem; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+}
+.img-card .del-btn:hover { color: #d33a5a; border-color: #f0b9c4; background: #fff; }
+.img-card img { width: 100%; aspect-ratio: 3/4; object-fit: contain; display: block; background: #f5f6f8; }
+.img-card .cap { padding: 6px 10px; font-size: 0.72rem; color: #6b7280; border-top: 1px solid #f0f0f4; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+#result {
+  width: 100%; max-width: 860px; display: none;
+  background: #ffffff; border: 1px solid #bfe6d2;
+  border-radius: 12px; padding: 16px 18px;
+  align-items: center; gap: 12px; margin-bottom: 18px;
+}
+#result.visible { display: flex; }
+#result .res-icon { font-size: 1.5rem; }
+#result .res-text { flex: 1; }
+#result .res-title { font-size: 0.9rem; font-weight: 700; color: #1f9d63; }
+#result .res-sub { font-size: 0.78rem; color: #6b7280; margin-top: 2px; }
+
+.err-box {
+  width: 100%; max-width: 860px;
+  background: #fdecef; border: 1px solid #f0b9c4;
+  color: #d33a5a; border-radius: 10px;
+  padding: 12px 16px; font-size: 0.84rem;
+  display: none; margin-bottom: 12px;
+}
+.err-box.visible { display: block; }
+</style>
+</head>
+<body>
+
+<div class="nav"><a href="index.html">← 回首頁</a></div>
+<h1>圖片轉 PDF</h1>
+<p class="subtitle">多張 JPG / PNG 拖曳排序後合成一份 PDF，純本機處理</p>
+
+<div id="drop-zone">
+  <span class="icon">🖼️</span>
+  <p><span>點擊選擇</span>或拖放圖片到這裡</p>
+  <p class="hint">支援 JPG / PNG，可一次選多張，之後再拖曳排序</p>
+  <input type="file" id="file-input" accept="image/jpeg,image/png" multiple>
+</div>
+
+<div id="toolbar">
+  <span class="file-count" id="file-count"></span>
+  <div class="setting-group">
+    <label>頁面大小</label>
+    <select id="page-mode">
+      <option value="fit">依圖片大小</option>
+      <option value="a4">A4（自動方向、置中）</option>
+    </select>
+  </div>
+  <div class="setting-group">
+    <label>輸出檔名</label>
+    <input type="text" id="output-name" value="images" placeholder="輸出檔名（不含 .pdf）">
+  </div>
+  <div style="margin-left:auto; display:flex; gap:8px;">
+    <button class="btn btn-ghost btn-sm" id="clear-btn">清除全部</button>
+    <button class="btn btn-primary" id="build-btn">產生 PDF</button>
+  </div>
+</div>
+
+<div class="err-box" id="err-box"></div>
+
+<div id="result">
+  <span class="res-icon">✅</span>
+  <div class="res-text">
+    <div class="res-title">PDF 產生完成</div>
+    <div class="res-sub" id="res-sub"></div>
+  </div>
+  <button class="btn btn-primary btn-sm" id="dl-btn">下載</button>
+</div>
+
+<div id="grid"></div>
+
+<script>
+const dropZone   = document.getElementById('drop-zone');
+const fileInput  = document.getElementById('file-input');
+const toolbar    = document.getElementById('toolbar');
+const fileCount  = document.getElementById('file-count');
+const pageMode   = document.getElementById('page-mode');
+const outputName = document.getElementById('output-name');
+const clearBtn   = document.getElementById('clear-btn');
+const buildBtn   = document.getElementById('build-btn');
+const grid       = document.getElementById('grid');
+const errBox     = document.getElementById('err-box');
+const resultEl   = document.getElementById('result');
+const resSub     = document.getElementById('res-sub');
+const dlBtn      = document.getElementById('dl-btn');
+
+let imgs = [];          // { file, id, url }
+let idCounter = 0;
+let dragSrcId = null;
+let outputBlob = null;
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); addFiles([...e.dataTransfer.files]); });
+fileInput.addEventListener('change', () => { addFiles([...fileInput.files]); fileInput.value = ''; });
+
+function addFiles(files) {
+  const ok = files.filter(f => /image\/(jpeg|png)/.test(f.type) || /\.(jpe?g|png)$/i.test(f.name));
+  ok.forEach(f => imgs.push({ file: f, id: ++idCounter, url: URL.createObjectURL(f) }));
+  if (ok.length < files.length) showErr(`已略過 ${files.length - ok.length} 個非 JPG/PNG 檔案`);
+  else hideErr();
+  resetResult();
+  render();
+}
+
+function render() {
+  grid.innerHTML = '';
+  imgs.forEach((item, idx) => {
+    const card = document.createElement('div');
+    card.className = 'img-card';
+    card.draggable = true;
+    card.dataset.id = item.id;
+    card.innerHTML = `
+      <span class="pos-badge">${idx + 1}</span>
+      <button class="del-btn" title="移除">✕</button>
+      <img src="${item.url}" alt="${item.file.name}">
+      <div class="cap" title="${item.file.name}">${item.file.name}</div>`;
+    card.addEventListener('dragstart', e => { dragSrcId = item.id; setTimeout(() => card.classList.add('dragging'), 0); e.dataTransfer.effectAllowed = 'move'; });
+    card.addEventListener('dragend', () => { card.classList.remove('dragging'); document.querySelectorAll('.img-card').forEach(c => c.classList.remove('drag-over-card')); });
+    card.addEventListener('dragover', e => { e.preventDefault(); document.querySelectorAll('.img-card').forEach(c => c.classList.remove('drag-over-card')); card.classList.add('drag-over-card'); });
+    card.addEventListener('dragleave', () => card.classList.remove('drag-over-card'));
+    card.addEventListener('drop', e => {
+      e.preventDefault();
+      if (dragSrcId === item.id) return;
+      const s = imgs.findIndex(x => x.id === dragSrcId), d = imgs.findIndex(x => x.id === item.id);
+      const [m] = imgs.splice(s, 1); imgs.splice(d, 0, m);
+      render(); resetResult();
+    });
+    card.querySelector('.del-btn').addEventListener('click', e => { e.stopPropagation(); imgs = imgs.filter(x => x.id !== item.id); render(); resetResult(); });
+    grid.appendChild(card);
+  });
+  toolbar.classList.toggle('visible', imgs.length > 0);
+  fileCount.innerHTML = `<b>${imgs.length}</b> 張圖片`;
+  buildBtn.disabled = imgs.length === 0;
+}
+
+clearBtn.addEventListener('click', () => { imgs = []; render(); resetResult(); hideErr(); });
+
+buildBtn.addEventListener('click', async () => {
+  if (imgs.length === 0) return;
+  hideErr(); resetResult();
+  buildBtn.disabled = true; buildBtn.textContent = '產生中…';
+  try {
+    const doc = await PDFLib.PDFDocument.create();
+    const A4 = { w: 595.28, h: 841.89 }, margin = 36;
+    for (const item of imgs) {
+      const bytes = new Uint8Array(await item.file.arrayBuffer());
+      const isPng = /image\/png/.test(item.file.type) || /\.png$/i.test(item.file.name) || (bytes[0] === 0x89 && bytes[1] === 0x50);
+      const img = isPng ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+
+      if (pageMode.value === 'a4') {
+        const landscape = img.width > img.height;
+        const pw = landscape ? A4.h : A4.w, ph = landscape ? A4.w : A4.h;
+        const page = doc.addPage([pw, ph]);
+        const maxW = pw - margin * 2, maxH = ph - margin * 2;
+        const scale = Math.min(maxW / img.width, maxH / img.height, 1);
+        const w = img.width * scale, h = img.height * scale;
+        page.drawImage(img, { x: (pw - w) / 2, y: (ph - h) / 2, width: w, height: h });
+      } else {
+        const page = doc.addPage([img.width, img.height]);
+        page.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
+      }
+    }
+    const out = await doc.save();
+    outputBlob = new Blob([out], { type: 'application/pdf' });
+    resSub.textContent = `共 ${imgs.length} 頁・${(outputBlob.size / 1024 / 1024).toFixed(2)} MB`;
+    resultEl.classList.add('visible');
+  } catch (err) {
+    showErr('產生失敗：' + (err.message || err));
+  }
+  buildBtn.disabled = false; buildBtn.textContent = '產生 PDF';
+});
+
+dlBtn.addEventListener('click', () => {
+  if (!outputBlob) return;
+  const name = (outputName.value.trim() || 'images') + '.pdf';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(outputBlob); a.download = name; a.click();
+});
+
+function resetResult() { resultEl.classList.remove('visible'); outputBlob = null; }
+function showErr(m) { errBox.textContent = m; errBox.classList.add('visible'); }
+function hideErr() { errBox.classList.remove('visible'); }
+</script>
+</body>
+</html>

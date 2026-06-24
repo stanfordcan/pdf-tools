@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF 拆分 / 擷取頁面</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #eef0f4; color: #1f2430;
+  min-height: 100vh; display: flex; flex-direction: column;
+  align-items: center; padding: 40px 20px 80px;
+}
+.nav { width: 100%; max-width: 860px; margin-bottom: 32px; }
+.nav a { font-size: 0.8rem; color: #6b7280; text-decoration: none; }
+.nav a:hover { color: #7c6fff; }
+h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: #111827; margin-bottom: 4px; }
+.subtitle { font-size: 0.82rem; color: #6b7280; margin-bottom: 28px; }
+
+#drop-zone {
+  width: 100%; max-width: 860px;
+  border: 2px dashed #d0d2dc; border-radius: 14px;
+  padding: 32px 24px; text-align: center; cursor: pointer;
+  transition: border-color 0.2s, background 0.2s; background: #ffffff; margin-bottom: 18px;
+}
+#drop-zone.drag-over { border-color: #7c6fff; background: #f1eefc; }
+#drop-zone .icon { font-size: 2rem; margin-bottom: 8px; display: block; }
+#drop-zone p { font-size: 0.88rem; color: #555461; }
+#drop-zone p span { color: #7c6fff; font-weight: 600; }
+#drop-zone p.hint { font-size: 0.75rem; color: #9a98a8; margin-top: 4px; }
+#file-input { display: none; }
+
+.btn {
+  padding: 8px 16px; border-radius: 8px; font-size: 0.85rem;
+  font-weight: 600; border: none; cursor: pointer; transition: opacity 0.15s, transform 0.1s; white-space: nowrap;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: #7c6fff; color: #fff; }
+.btn-primary:hover { opacity: 0.88; }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-ghost { background: transparent; border: 1px solid #d0d2dc; color: #555461; }
+.btn-ghost:hover { border-color: #7c6fff; color: #7c6fff; }
+.btn-sm { padding: 5px 12px; font-size: 0.78rem; }
+
+#toolbar {
+  width: 100%; max-width: 860px; display: none;
+  flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px;
+}
+#toolbar.visible { display: flex; }
+.sel-count { font-size: 0.82rem; color: #6b7280; }
+.sel-count b { color: #7c6fff; }
+#range-input {
+  background: #fff; border: 1px solid #d0d2dc; border-radius: 8px;
+  color: #1f2430; padding: 6px 10px; font-size: 0.84rem; width: 150px;
+}
+#range-input:focus { outline: none; border-color: #7c6fff; }
+
+#actionbar {
+  width: 100%; max-width: 860px; display: none;
+  flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 18px;
+}
+#actionbar.visible { display: flex; }
+#actionbar .out-name {
+  background: #fff; border: 1px solid #d0d2dc; border-radius: 8px;
+  color: #1f2430; padding: 6px 10px; font-size: 0.84rem; width: 160px;
+}
+#zip-status { font-size: 0.8rem; color: #6b7280; }
+
+#grid {
+  width: 100%; max-width: 860px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px;
+}
+.page-card {
+  background: #ffffff; border: 2px solid #e0e1e9;
+  border-radius: 12px; overflow: hidden; position: relative; cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.page-card:hover { box-shadow: 0 4px 14px rgba(124,111,255,0.12); }
+.page-card.selected { border-color: #7c6fff; }
+.page-card .check {
+  position: absolute; top: 8px; left: 8px; width: 22px; height: 22px;
+  border-radius: 6px; border: 2px solid #d0d2dc; background: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.8rem; color: #fff;
+}
+.page-card.selected .check { background: #7c6fff; border-color: #7c6fff; }
+.page-card img { width: 100%; aspect-ratio: 3/4; object-fit: contain; display: block; background: repeating-conic-gradient(#e6e6ee 0% 25%, #fff 0% 50%) 0 0 / 14px 14px; }
+.page-card .cap { padding: 6px 10px; font-size: 0.72rem; color: #6b7280; border-top: 1px solid #f0f0f4; text-align: center; }
+
+#progress-wrap { width: 100%; max-width: 860px; display: none; margin-bottom: 16px; }
+#progress-wrap.visible { display: block; }
+#progress-label { font-size: 0.8rem; color: #6b7280; margin-bottom: 6px; }
+#progress-bg { background: #e3e4ec; border-radius: 99px; height: 6px; overflow: hidden; }
+#progress-bar { height: 100%; background: linear-gradient(90deg, #7c6fff, #b09cff); width: 0%; border-radius: 99px; transition: width 0.2s; }
+
+.err-box {
+  width: 100%; max-width: 860px; background: #fdecef; border: 1px solid #f0b9c4;
+  color: #d33a5a; border-radius: 10px; padding: 12px 16px; font-size: 0.84rem;
+  display: none; margin-bottom: 12px;
+}
+.err-box.visible { display: block; }
+</style>
+</head>
+<body>
+
+<div class="nav"><a href="index.html">← 回首頁</a></div>
+<h1>PDF 拆分 / 擷取頁面</h1>
+<p class="subtitle">勾選要的頁面，擷取成新 PDF，或把每頁拆成單檔打包 ZIP，純本機處理</p>
+
+<div id="drop-zone">
+  <span class="icon">✂️</span>
+  <p><span>點擊選擇</span>或拖放 PDF 到這裡</p>
+  <p class="hint">載入後勾選頁面，或用頁碼範圍快速選取</p>
+  <input type="file" id="file-input" accept=".pdf">
+</div>
+
+<div id="toolbar">
+  <span class="sel-count" id="sel-count"></span>
+  <button class="btn btn-ghost btn-sm" id="sel-all">全選</button>
+  <button class="btn btn-ghost btn-sm" id="sel-none">全不選</button>
+  <button class="btn btn-ghost btn-sm" id="sel-invert">反選</button>
+  <input type="text" id="range-input" placeholder="頁碼範圍 例:1-3,5">
+  <button class="btn btn-ghost btn-sm" id="range-apply">套用範圍</button>
+  <button class="btn btn-ghost btn-sm" id="change-btn" style="margin-left:auto">換一個 PDF</button>
+</div>
+
+<div id="actionbar">
+  <input type="text" class="out-name" id="out-name" placeholder="輸出檔名">
+  <button class="btn btn-primary" id="extract-btn">擷取選取頁 → 單一 PDF</button>
+  <button class="btn btn-ghost" id="zip-btn">每頁拆成單檔 → ZIP</button>
+  <span id="zip-status"></span>
+</div>
+
+<div id="progress-wrap">
+  <div id="progress-label">準備中…</div>
+  <div id="progress-bg"><div id="progress-bar"></div></div>
+</div>
+
+<div class="err-box" id="err-box"></div>
+
+<div id="grid"></div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ── 加密 PDF 支援（共用）──────────────────────────────
+const QPDF_JS   = 'https://cdn.jsdelivr.net/npm/@neslinesli93/qpdf-wasm@0.3.0/dist/qpdf.js';
+const QPDF_WASM = 'https://cdn.jsdelivr.net/npm/@neslinesli93/qpdf-wasm@0.3.0/dist/qpdf.wasm';
+let _qpdfFactory = null;
+function hasEncryptMarker(bytes) {
+  try { return new TextDecoder('latin1').decode(bytes).indexOf('/Encrypt') !== -1; } catch (e) { return false; }
+}
+function loadQpdfFactory() {
+  if (_qpdfFactory) return Promise.resolve(_qpdfFactory);
+  return new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = QPDF_JS;
+    s.onload = () => { _qpdfFactory = window.Module; res(_qpdfFactory); };
+    s.onerror = () => rej(new Error('無法載入解密程式庫')); document.head.appendChild(s);
+  });
+}
+async function qpdfDecrypt(bytes, password) {
+  const factory = await loadQpdfFactory();
+  const mod = await factory({ locateFile: p => p.endsWith('.wasm') ? QPDF_WASM : p, noInitialRun: true, noExitRuntime: true, print: () => {}, printErr: () => {} });
+  try { mod.FS.writeFile('in.pdf', bytes); } catch (e) {}
+  let code;
+  try { code = mod.callMain(['--password=' + (password || ''), '--decrypt', 'in.pdf', 'out.pdf']); } catch (e) { code = (e && typeof e.status === 'number') ? e.status : -1; }
+  let out = null; try { out = mod.FS.readFile('out.pdf'); } catch (e) {}
+  if (out && out.length) return out;
+  const err = new Error(code === 2 ? '密碼錯誤' : '解密失敗'); err.wrongPassword = (code === 2); throw err;
+}
+function askPassword(filename, retry) {
+  return new Promise(resolve => {
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(20,20,30,.45);z-index:9999;display:flex;align-items:center;justify-content:center;';
+    ov.innerHTML = `
+      <div style="background:#fff;border:1px solid #e0e1e9;border-radius:14px;padding:22px;width:360px;max-width:92vw;font-family:'Segoe UI',system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.18);">
+        <div style="font-size:1rem;font-weight:700;color:#111827;margin-bottom:4px;">🔒 此 PDF 需要密碼</div>
+        <div style="font-size:.78rem;color:#6b7280;margin-bottom:14px;word-break:break-all;">${filename || ''}</div>
+        <input type="password" class="__pw-input" placeholder="輸入開啟密碼" style="width:100%;background:#fff;border:1px solid #d0d2dc;border-radius:8px;color:#1f2430;padding:9px 11px;font-size:.9rem;outline:none;">
+        <div class="__pw-err" style="color:#d33a5a;font-size:.76rem;margin-top:8px;display:${retry ? 'block' : 'none'};">密碼錯誤，請重新輸入</div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">
+          <button class="__pw-cancel" style="padding:7px 16px;border-radius:8px;font-size:.84rem;font-weight:600;border:1px solid #d0d2dc;background:#fff;color:#555461;cursor:pointer;">取消</button>
+          <button class="__pw-ok" style="padding:7px 16px;border-radius:8px;font-size:.84rem;font-weight:600;border:none;background:#7c6fff;color:#fff;cursor:pointer;">解鎖</button>
+        </div>
+      </div>`;
+    document.body.appendChild(ov);
+    const input = ov.querySelector('.__pw-input');
+    const done = v => { ov.remove(); resolve(v); };
+    ov.querySelector('.__pw-ok').addEventListener('click', () => done(input.value));
+    ov.querySelector('.__pw-cancel').addEventListener('click', () => done(null));
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') done(input.value); else if (e.key === 'Escape') done(null); });
+    setTimeout(() => input.focus(), 30);
+  });
+}
+async function getDecryptedBytes(file) {
+  const original = new Uint8Array(await file.arrayBuffer());
+  if (!hasEncryptMarker(original)) return original;
+  try { return await qpdfDecrypt(original.slice(), ''); } catch (e) { if (!e.wrongPassword) throw e; }
+  let retry = false;
+  while (true) {
+    const pw = await askPassword(file.name, retry);
+    if (pw === null) { const c = new Error('已取消'); c.cancelled = true; throw c; }
+    try { return await qpdfDecrypt(original.slice(), pw); } catch (e) { if (e.wrongPassword) { retry = true; continue; } throw e; }
+  }
+}
+
+// ── UI ────────────────────────────────────────────────
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const toolbar = document.getElementById('toolbar');
+const actionbar = document.getElementById('actionbar');
+const selCount = document.getElementById('sel-count');
+const rangeInput = document.getElementById('range-input');
+const outName = document.getElementById('out-name');
+const grid = document.getElementById('grid');
+const progressWrap = document.getElementById('progress-wrap');
+const progressLbl = document.getElementById('progress-label');
+const progressBar = document.getElementById('progress-bar');
+const zipStatus = document.getElementById('zip-status');
+const errBox = document.getElementById('err-box');
+
+let currentFile = null, currentBytes = null, totalPages = 0;
+let pages = [];      // { num, selected }
+let thumbCache = {};
+
+dropZone.addEventListener('click', () => { fileInput.value=''; fileInput.click(); });
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  const f = [...e.dataTransfer.files].find(x => x.type === 'application/pdf' || x.name.toLowerCase().endsWith('.pdf'));
+  if (f) loadPdf(f); else showErr('請選擇 PDF 檔案');
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadPdf(fileInput.files[0]); });
+document.getElementById('change-btn').addEventListener('click', () => { fileInput.value=''; fileInput.click(); });
+
+async function loadPdf(file) {
+  hideErr();
+  currentFile = file;
+  outName.value = file.name.replace(/\.pdf$/i, '') + '_extract';
+  thumbCache = {}; pages = []; grid.innerHTML = '';
+  dropZone.style.display = 'none';
+  progressWrap.classList.add('visible'); progressBar.style.width = '0%'; progressLbl.textContent = '讀取 PDF…';
+  try {
+    const bytes = await getDecryptedBytes(file);
+    currentBytes = bytes;
+    const pdf = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+    totalPages = pdf.numPages;
+    for (let i = 1; i <= totalPages; i++) {
+      progressLbl.textContent = `產生縮圖 ${i} / ${totalPages}`;
+      progressBar.style.width = `${Math.round(i / totalPages * 100)}%`;
+      const page = await pdf.getPage(i);
+      const base = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: 160 / base.width });
+      const canvas = document.createElement('canvas');
+      canvas.width = vp.width; canvas.height = vp.height;
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+      thumbCache[i] = canvas.toDataURL('image/png');
+      pages.push({ num: i, selected: true });
+    }
+    progressWrap.classList.remove('visible');
+    toolbar.classList.add('visible'); actionbar.classList.add('visible');
+    render();
+  } catch (err) {
+    progressWrap.classList.remove('visible'); dropZone.style.display = '';
+    if (!(err && err.cancelled)) showErr('讀取失敗：' + (err.message || err));
+  }
+}
+
+function render() {
+  grid.innerHTML = '';
+  pages.forEach(p => {
+    const card = document.createElement('div');
+    card.className = 'page-card' + (p.selected ? ' selected' : '');
+    card.innerHTML = `
+      <span class="check">${p.selected ? '✓' : ''}</span>
+      <img src="${thumbCache[p.num]}" alt="第 ${p.num} 頁">
+      <div class="cap">第 ${p.num} 頁</div>`;
+    card.addEventListener('click', () => { p.selected = !p.selected; render(); });
+    grid.appendChild(card);
+  });
+  const n = pages.filter(p => p.selected).length;
+  selCount.innerHTML = `已選 <b>${n}</b> / ${totalPages} 頁`;
+  document.getElementById('extract-btn').disabled = n === 0;
+  document.getElementById('zip-btn').disabled = n === 0;
+}
+
+document.getElementById('sel-all').addEventListener('click', () => { pages.forEach(p => p.selected = true); render(); });
+document.getElementById('sel-none').addEventListener('click', () => { pages.forEach(p => p.selected = false); render(); });
+document.getElementById('sel-invert').addEventListener('click', () => { pages.forEach(p => p.selected = !p.selected); render(); });
+document.getElementById('range-apply').addEventListener('click', () => {
+  const set = parseRanges(rangeInput.value, totalPages);
+  if (!set) { showErr('頁碼範圍格式無效'); return; }
+  hideErr();
+  pages.forEach(p => p.selected = set.has(p.num));
+  render();
+});
+
+function parseRanges(str, total) {
+  if (!str.trim()) return null;
+  const out = new Set();
+  for (const part of str.split(',')) {
+    const t = part.trim(); if (!t) continue;
+    if (t.includes('-')) {
+      const [a, b] = t.split('-').map(s => parseInt(s.trim()));
+      if (isNaN(a) || isNaN(b)) return null;
+      for (let i = Math.min(a, b); i <= Math.max(a, b); i++) if (i >= 1 && i <= total) out.add(i);
+    } else { const n = parseInt(t); if (isNaN(n)) return null; if (n >= 1 && n <= total) out.add(n); }
+  }
+  return out.size ? out : null;
+}
+
+document.getElementById('extract-btn').addEventListener('click', async () => {
+  const sel = pages.filter(p => p.selected).map(p => p.num);
+  if (!sel.length) return;
+  hideErr(); zipStatus.textContent = '';
+  progressWrap.classList.add('visible'); progressLbl.textContent = '擷取頁面…'; progressBar.style.width = '40%';
+  try {
+    const src = await PDFLib.PDFDocument.load(currentBytes.slice());
+    const out = await PDFLib.PDFDocument.create();
+    const copied = await out.copyPages(src, sel.map(n => n - 1));
+    copied.forEach(pg => out.addPage(pg));
+    progressBar.style.width = '90%';
+    const bytes = await out.save();
+    progressWrap.classList.remove('visible');
+    downloadBlob(new Blob([bytes], { type: 'application/pdf' }), (outName.value.trim() || 'extract') + '.pdf');
+    zipStatus.textContent = `已擷取 ${sel.length} 頁`;
+  } catch (err) { progressWrap.classList.remove('visible'); showErr('擷取失敗：' + (err.message || err)); }
+});
+
+document.getElementById('zip-btn').addEventListener('click', async () => {
+  const sel = pages.filter(p => p.selected).map(p => p.num);
+  if (!sel.length) return;
+  hideErr(); zipStatus.textContent = '';
+  progressWrap.classList.add('visible');
+  try {
+    const src = await PDFLib.PDFDocument.load(currentBytes.slice());
+    const zip = new JSZip();
+    const baseName = (outName.value.trim() || currentFile.name.replace(/\.pdf$/i, ''));
+    for (let i = 0; i < sel.length; i++) {
+      const n = sel[i];
+      progressLbl.textContent = `拆分第 ${n} 頁（${i + 1}/${sel.length}）`;
+      progressBar.style.width = `${Math.round((i + 1) / sel.length * 100)}%`;
+      const one = await PDFLib.PDFDocument.create();
+      const [pg] = await one.copyPages(src, [n - 1]);
+      one.addPage(pg);
+      const b = await one.save();
+      zip.file(`${baseName}_p${String(n).padStart(3, '0')}.pdf`, b);
+    }
+    progressLbl.textContent = '打包 ZIP…';
+    const zb = await zip.generateAsync({ type: 'blob' });
+    progressWrap.classList.remove('visible');
+    downloadBlob(zb, baseName + '_pages.zip');
+    zipStatus.textContent = `已拆成 ${sel.length} 個檔案`;
+  } catch (err) { progressWrap.classList.remove('visible'); showErr('拆分失敗：' + (err.message || err)); }
+});
+
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+}
+function showErr(m) { errBox.textContent = m; errBox.classList.add('visible'); }
+function hideErr() { errBox.classList.remove('visible'); }
+</script>
+</body>
+</html>

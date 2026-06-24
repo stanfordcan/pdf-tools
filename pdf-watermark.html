@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF 加頁碼 / 浮水印</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@0.0.4/dist/fontkit.umd.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #eef0f4; color: #1f2430;
+  min-height: 100vh; display: flex; flex-direction: column;
+  align-items: center; padding: 40px 20px 80px;
+}
+.nav { width: 100%; max-width: 620px; margin-bottom: 32px; }
+.nav a { font-size: 0.8rem; color: #6b7280; text-decoration: none; }
+.nav a:hover { color: #7c6fff; }
+h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: #111827; margin-bottom: 4px; }
+.subtitle { font-size: 0.82rem; color: #6b7280; margin-bottom: 24px; }
+
+#drop-zone {
+  width: 100%; max-width: 620px;
+  border: 2px dashed #d0d2dc; border-radius: 14px;
+  padding: 32px 24px; text-align: center; cursor: pointer;
+  transition: border-color 0.2s, background 0.2s; background: #ffffff; margin-bottom: 16px;
+}
+#drop-zone.drag-over { border-color: #7c6fff; background: #f1eefc; }
+#drop-zone .icon { font-size: 2rem; margin-bottom: 8px; display: block; }
+#drop-zone p { font-size: 0.88rem; color: #555461; }
+#drop-zone p span { color: #7c6fff; font-weight: 600; }
+#file-input { display: none; }
+
+.file-line { width:100%; max-width:620px; font-size: 0.85rem; color: #1f2430; margin-bottom: 14px; display:none; align-items:center; gap:8px; }
+.file-line.visible { display:flex; }
+.file-line .badge-lock { font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; background: #f1eefc; color: #7c6fff; border: 1px solid #cdc8ea; }
+
+.panel { width: 100%; max-width: 620px; background: #ffffff; border: 1px solid #e0e1e9; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; display:none; }
+.panel.visible { display:block; }
+.panel-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.panel-head h3 { font-size: 0.92rem; font-weight: 700; color: #111827; }
+.switch { margin-left: auto; }
+.switch input { width: 16px; height: 16px; accent-color: #7c6fff; cursor: pointer; }
+.panel-body { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.panel-body.collapsed { display: none; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field.full { grid-column: 1 / -1; }
+.field label { font-size: 0.74rem; color: #6b7280; }
+.field input[type=text], .field input[type=number], .field select {
+  background: #fff; border: 1px solid #d0d2dc; border-radius: 8px;
+  color: #1f2430; padding: 8px 10px; font-size: 0.86rem;
+}
+.field input:focus, .field select:focus { outline: none; border-color: #7c6fff; }
+.range-row { display: flex; align-items: center; gap: 8px; }
+.range-row input[type=range] { accent-color: #7c6fff; flex: 1; }
+.range-val { font-size: 0.8rem; color: #7c6fff; font-weight: 600; width: 42px; text-align: right; }
+.field input[type=color] { width: 100%; height: 34px; border: 1px solid #d0d2dc; border-radius: 8px; background: #fff; cursor: pointer; }
+
+.btn { padding: 11px 20px; border-radius: 9px; font-size: 0.9rem; font-weight: 600; border: none; cursor: pointer; transition: opacity 0.15s, transform 0.1s; }
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: #7c6fff; color: #fff; width: 100%; max-width: 620px; }
+.btn-primary:hover { opacity: 0.88; }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-sm { padding: 7px 14px; font-size: 0.82rem; width: auto; }
+
+#result { width: 100%; max-width: 620px; display: none; background: #ffffff; border: 1px solid #bfe6d2; border-radius: 12px; padding: 16px 18px; align-items: center; gap: 12px; margin: 14px 0; }
+#result.visible { display: flex; }
+#result .res-icon { font-size: 1.5rem; }
+#result .res-text { flex: 1; }
+#result .res-title { font-size: 0.9rem; font-weight: 700; color: #1f9d63; }
+#result .res-sub { font-size: 0.78rem; color: #6b7280; margin-top: 2px; }
+
+.err-box { width: 100%; max-width: 620px; background: #fdecef; border: 1px solid #f0b9c4; color: #d33a5a; border-radius: 10px; padding: 12px 16px; font-size: 0.84rem; display: none; margin-bottom: 12px; }
+.err-box.visible { display: block; }
+.note { width:100%; max-width:620px; font-size:0.74rem; color:#9a98a8; margin: 2px 0 14px; }
+</style>
+</head>
+<body>
+
+<div class="nav"><a href="index.html">← 回首頁</a></div>
+<h1>PDF 加頁碼 / 浮水印</h1>
+<p class="subtitle">在每頁加上頁碼或文字浮水印，純本機處理</p>
+
+<div id="drop-zone">
+  <span class="icon">💧</span>
+  <p><span>點擊選擇</span>或拖放 PDF 到這裡</p>
+  <input type="file" id="file-input" accept=".pdf">
+</div>
+
+<div class="file-line" id="file-line"></div>
+<div class="err-box" id="err-box"></div>
+
+<!-- 浮水印 -->
+<div class="panel" id="panel-wm">
+  <div class="panel-head">
+    <h3>💧 浮水印</h3>
+    <label class="switch"><input type="checkbox" id="wm-on" checked></label>
+  </div>
+  <div class="panel-body" id="wm-body">
+    <div class="field full">
+      <label>浮水印文字</label>
+      <input type="text" id="wm-text" value="機密" placeholder="例：機密、CONFIDENTIAL">
+    </div>
+    <div class="field">
+      <label>字級</label>
+      <div class="range-row"><input type="range" id="wm-size" min="20" max="140" value="60"><span class="range-val" id="wm-size-v">60</span></div>
+    </div>
+    <div class="field">
+      <label>透明度</label>
+      <div class="range-row"><input type="range" id="wm-opacity" min="5" max="100" value="22"><span class="range-val" id="wm-opacity-v">22%</span></div>
+    </div>
+    <div class="field">
+      <label>角度</label>
+      <div class="range-row"><input type="range" id="wm-angle" min="0" max="90" value="45"><span class="range-val" id="wm-angle-v">45°</span></div>
+    </div>
+    <div class="field">
+      <label>顏色</label>
+      <input type="color" id="wm-color" value="#ff3b3b">
+    </div>
+    <div class="field full">
+      <label>排列方式</label>
+      <select id="wm-mode">
+        <option value="center">置中單個</option>
+        <option value="tile">平鋪重複（蓋滿整頁）</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<!-- 頁碼 -->
+<div class="panel" id="panel-pn">
+  <div class="panel-head">
+    <h3>🔢 頁碼</h3>
+    <label class="switch"><input type="checkbox" id="pn-on"></label>
+  </div>
+  <div class="panel-body collapsed" id="pn-body">
+    <div class="field">
+      <label>格式</label>
+      <select id="pn-format">
+        <option value="n">1</option>
+        <option value="n_of_N">1 / 總頁數</option>
+        <option value="dash">- 1 -</option>
+        <option value="zh">第 1 頁</option>
+        <option value="zh_of_N">第 1 / 共 N 頁</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>位置</label>
+      <select id="pn-pos">
+        <option value="bc">頁尾置中</option>
+        <option value="br">右下</option>
+        <option value="bl">左下</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>起始頁碼</label>
+      <input type="number" id="pn-start" value="1" min="0">
+    </div>
+    <div class="field">
+      <label>字級</label>
+      <div class="range-row"><input type="range" id="pn-size" min="8" max="24" value="11"><span class="range-val" id="pn-size-v">11</span></div>
+    </div>
+  </div>
+</div>
+
+<p class="note">提示：浮水印或頁碼使用「中文」時，會在套用時自動載入一次中文字型（約數 MB，只下載一次）；純英數則不需下載。</p>
+
+<button class="btn btn-primary" id="apply-btn" disabled>套用並輸出</button>
+
+<div id="result">
+  <span class="res-icon">✅</span>
+  <div class="res-text">
+    <div class="res-title">完成</div>
+    <div class="res-sub" id="res-sub"></div>
+  </div>
+  <button class="btn btn-primary btn-sm" id="dl-btn">下載</button>
+</div>
+
+<script>
+// ── 中文字型（按需載入）+ fontkit ─────────────────────
+const CJK_FONT_URL = 'https://cdn.jsdelivr.net/gh/googlefonts/noto-cjk/Sans/SubsetOTF/TC/NotoSansTC-Regular.otf';
+let _cjkBytes = null;
+async function getCjkFontBytes() {
+  if (_cjkBytes) return _cjkBytes;
+  const r = await fetch(CJK_FONT_URL);
+  if (!r.ok) throw new Error('中文字型載入失敗');
+  _cjkBytes = new Uint8Array(await r.arrayBuffer());
+  return _cjkBytes;
+}
+const needsCJK = s => /[^\x00-\x7f]/.test(s || '');
+
+// ── 加密 PDF 支援（共用）──────────────────────────────
+const QPDF_JS   = 'https://cdn.jsdelivr.net/npm/@neslinesli93/qpdf-wasm@0.3.0/dist/qpdf.js';
+const QPDF_WASM = 'https://cdn.jsdelivr.net/npm/@neslinesli93/qpdf-wasm@0.3.0/dist/qpdf.wasm';
+let _qpdfFactory = null;
+function hasEncryptMarker(bytes) { try { return new TextDecoder('latin1').decode(bytes).indexOf('/Encrypt') !== -1; } catch (e) { return false; } }
+function loadQpdfFactory() {
+  if (_qpdfFactory) return Promise.resolve(_qpdfFactory);
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = QPDF_JS; s.onload = () => { _qpdfFactory = window.Module; res(_qpdfFactory); }; s.onerror = () => rej(new Error('無法載入解密程式庫')); document.head.appendChild(s); });
+}
+async function qpdfDecrypt(bytes, password) {
+  const factory = await loadQpdfFactory();
+  const mod = await factory({ locateFile: p => p.endsWith('.wasm') ? QPDF_WASM : p, noInitialRun: true, noExitRuntime: true, print: () => {}, printErr: () => {} });
+  try { mod.FS.writeFile('in.pdf', bytes); } catch (e) {}
+  let code; try { code = mod.callMain(['--password=' + (password || ''), '--decrypt', 'in.pdf', 'out.pdf']); } catch (e) { code = (e && typeof e.status === 'number') ? e.status : -1; }
+  let out = null; try { out = mod.FS.readFile('out.pdf'); } catch (e) {}
+  if (out && out.length) return out;
+  const err = new Error(code === 2 ? '密碼錯誤' : '解密失敗'); err.wrongPassword = (code === 2); throw err;
+}
+function askPassword(filename, retry) {
+  return new Promise(resolve => {
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(20,20,30,.45);z-index:9999;display:flex;align-items:center;justify-content:center;';
+    ov.innerHTML = `
+      <div style="background:#fff;border:1px solid #e0e1e9;border-radius:14px;padding:22px;width:360px;max-width:92vw;font-family:'Segoe UI',system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.18);">
+        <div style="font-size:1rem;font-weight:700;color:#111827;margin-bottom:4px;">🔒 此 PDF 需要密碼</div>
+        <div style="font-size:.78rem;color:#6b7280;margin-bottom:14px;word-break:break-all;">${filename || ''}</div>
+        <input type="password" class="__pw-input" placeholder="輸入開啟密碼" style="width:100%;background:#fff;border:1px solid #d0d2dc;border-radius:8px;color:#1f2430;padding:9px 11px;font-size:.9rem;outline:none;">
+        <div class="__pw-err" style="color:#d33a5a;font-size:.76rem;margin-top:8px;display:${retry ? 'block' : 'none'};">密碼錯誤，請重新輸入</div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">
+          <button class="__pw-cancel" style="padding:7px 16px;border-radius:8px;font-size:.84rem;font-weight:600;border:1px solid #d0d2dc;background:#fff;color:#555461;cursor:pointer;">取消</button>
+          <button class="__pw-ok" style="padding:7px 16px;border-radius:8px;font-size:.84rem;font-weight:600;border:none;background:#7c6fff;color:#fff;cursor:pointer;">解鎖</button>
+        </div>
+      </div>`;
+    document.body.appendChild(ov);
+    const input = ov.querySelector('.__pw-input');
+    const done = v => { ov.remove(); resolve(v); };
+    ov.querySelector('.__pw-ok').addEventListener('click', () => done(input.value));
+    ov.querySelector('.__pw-cancel').addEventListener('click', () => done(null));
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') done(input.value); else if (e.key === 'Escape') done(null); });
+    setTimeout(() => input.focus(), 30);
+  });
+}
+async function getDecryptedBytes(file) {
+  const original = new Uint8Array(await file.arrayBuffer());
+  if (!hasEncryptMarker(original)) return original;
+  try { return await qpdfDecrypt(original.slice(), ''); } catch (e) { if (!e.wrongPassword) throw e; }
+  let retry = false;
+  while (true) {
+    const pw = await askPassword(file.name, retry);
+    if (pw === null) { const c = new Error('已取消'); c.cancelled = true; throw c; }
+    try { return await qpdfDecrypt(original.slice(), pw); } catch (e) { if (e.wrongPassword) { retry = true; continue; } throw e; }
+  }
+}
+
+// ── UI refs ───────────────────────────────────────────
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const fileLine = document.getElementById('file-line');
+const panelWm = document.getElementById('panel-wm');
+const panelPn = document.getElementById('panel-pn');
+const wmOn = document.getElementById('wm-on');
+const pnOn = document.getElementById('pn-on');
+const wmBody = document.getElementById('wm-body');
+const pnBody = document.getElementById('pn-body');
+const applyBtn = document.getElementById('apply-btn');
+const errBox = document.getElementById('err-box');
+const resultEl = document.getElementById('result');
+const resSub = document.getElementById('res-sub');
+const dlBtn = document.getElementById('dl-btn');
+
+let currentFile = null, currentBytes = null, outputBlob = null;
+
+// sliders
+const bind = (id, fmt) => { const r = document.getElementById(id), v = document.getElementById(id + '-v'); r.addEventListener('input', () => v.textContent = fmt(r.value)); };
+bind('wm-size', x => x); bind('wm-opacity', x => x + '%'); bind('wm-angle', x => x + '°'); bind('pn-size', x => x);
+
+wmOn.addEventListener('change', () => wmBody.classList.toggle('collapsed', !wmOn.checked));
+pnOn.addEventListener('change', () => pnBody.classList.toggle('collapsed', !pnOn.checked));
+
+dropZone.addEventListener('click', () => { fileInput.value = ''; fileInput.click(); });
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); const f = [...e.dataTransfer.files].find(x => x.type === 'application/pdf' || x.name.toLowerCase().endsWith('.pdf')); if (f) loadFile(f); else showErr('請選擇 PDF 檔案'); });
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadFile(fileInput.files[0]); });
+
+async function loadFile(file) {
+  hideErr(); resetResult();
+  currentFile = file;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const enc = hasEncryptMarker(bytes);
+  fileLine.innerHTML = `📄 ${file.name} ${enc ? '<span class="badge-lock">🔒 已加密</span>' : ''}`;
+  fileLine.classList.add('visible');
+  panelWm.classList.add('visible'); panelPn.classList.add('visible');
+  applyBtn.disabled = false;
+  currentBytes = null; // 真正套用時才解密
+}
+
+applyBtn.addEventListener('click', async () => {
+  if (!currentFile) return;
+  if (!wmOn.checked && !pnOn.checked) { showErr('請至少開啟「浮水印」或「頁碼」其中一項'); return; }
+  hideErr(); resetResult();
+  applyBtn.disabled = true; applyBtn.textContent = '處理中…';
+  try {
+    if (!currentBytes) currentBytes = await getDecryptedBytes(currentFile);
+    const wmText = wmOn.checked ? document.getElementById('wm-text').value : '';
+    const pnFmt = document.getElementById('pn-format').value;
+    const pnSample = pnOn.checked ? formatPageNum(pnFmt, 1, 1) : '';
+    const useCJK = needsCJK(wmText) || needsCJK(pnSample);
+
+    const doc = await PDFLib.PDFDocument.load(currentBytes.slice());
+    let font;
+    if (useCJK) {
+      applyBtn.textContent = '載入中文字型…';
+      doc.registerFontkit(fontkit);
+      font = await doc.embedFont(await getCjkFontBytes(), { subset: true });
+      applyBtn.textContent = '處理中…';
+    } else {
+      font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+    }
+
+    const pages = doc.getPages();
+    const total = pages.length;
+    pages.forEach((page, idx) => {
+      const { width, height } = page.getSize();
+      if (wmOn.checked && wmText) drawWatermark(page, width, height, font, wmText);
+      if (pnOn.checked) drawPageNumber(page, width, height, font, formatPageNum(pnFmt, parseInt(document.getElementById('pn-start').value || '1') + idx, total + parseInt(document.getElementById('pn-start').value || '1') - 1));
+    });
+
+    const out = await doc.save();
+    outputBlob = new Blob([out], { type: 'application/pdf' });
+    resSub.textContent = `${total} 頁・${(outputBlob.size / 1024 / 1024).toFixed(2)} MB`;
+    resultEl.classList.add('visible');
+  } catch (err) {
+    if (!(err && err.cancelled)) showErr('套用失敗：' + (err.message || err));
+  }
+  applyBtn.disabled = false; applyBtn.textContent = '套用並輸出';
+});
+
+function hexToRgb(hex) {
+  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex) || ['', '88', '88', '88'];
+  return PDFLib.rgb(parseInt(m[1], 16) / 255, parseInt(m[2], 16) / 255, parseInt(m[3], 16) / 255);
+}
+
+function drawWatermark(page, width, height, font, text) {
+  const size = parseInt(document.getElementById('wm-size').value);
+  const opacity = parseInt(document.getElementById('wm-opacity').value) / 100;
+  const angle = parseInt(document.getElementById('wm-angle').value);
+  const color = hexToRgb(document.getElementById('wm-color').value);
+  const mode = document.getElementById('wm-mode').value;
+  const rad = angle * Math.PI / 180;
+  const tw = font.widthOfTextAtSize(text, size);
+
+  if (mode === 'tile') {
+    const stepX = Math.max(tw + size * 2.2, 120);
+    const stepY = Math.max(size * 3.2, 90);
+    for (let y = -height; y < height * 2; y += stepY) {
+      for (let x = -width; x < width * 2; x += stepX) {
+        page.drawText(text, { x, y, size, font, color, opacity, rotate: PDFLib.degrees(angle) });
+      }
+    }
+  } else {
+    const x = width / 2 - (tw / 2) * Math.cos(rad);
+    const y = height / 2 - (tw / 2) * Math.sin(rad);
+    page.drawText(text, { x, y, size, font, color, opacity, rotate: PDFLib.degrees(angle) });
+  }
+}
+
+function formatPageNum(fmt, n, total) {
+  switch (fmt) {
+    case 'n_of_N': return `${n} / ${total}`;
+    case 'dash': return `- ${n} -`;
+    case 'zh': return `第 ${n} 頁`;
+    case 'zh_of_N': return `第 ${n} / 共 ${total} 頁`;
+    default: return `${n}`;
+  }
+}
+
+function drawPageNumber(page, width, height, font, text) {
+  const size = parseInt(document.getElementById('pn-size').value);
+  const pos = document.getElementById('pn-pos').value;
+  const tw = font.widthOfTextAtSize(text, size);
+  const margin = 24;
+  let x;
+  if (pos === 'bc') x = (width - tw) / 2;
+  else if (pos === 'br') x = width - margin - tw;
+  else x = margin;
+  page.drawText(text, { x, y: margin, size, font, color: PDFLib.rgb(0.25, 0.25, 0.3) });
+}
+
+dlBtn.addEventListener('click', () => {
+  if (!outputBlob) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(outputBlob); a.download = currentFile.name.replace(/\.pdf$/i, '') + '_marked.pdf'; a.click();
+});
+
+function resetResult() { resultEl.classList.remove('visible'); outputBlob = null; }
+function showErr(m) { errBox.textContent = m; errBox.classList.add('visible'); }
+function hideErr() { errBox.classList.remove('visible'); }
+</script>
+</body>
+</html>
